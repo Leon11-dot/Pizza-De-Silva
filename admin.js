@@ -81,7 +81,7 @@ async function enableAdminPush(){
 
 
 let orderTab='new';
-let selectedOrderMonth='2026-11';
+let selectedOrderMonth=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'}).slice(0,7);
 function setOrderMonth(value){
   if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(value)||value<'2026-11')return;
   selectedOrderMonth=value;
@@ -444,7 +444,7 @@ async function render(){
 
     const labels={new:'NEU – Bestätigung nötig',accepted:'Angenommen',preparing:'In Zubereitung',ready:'Bereit / unterwegs',done:'Abgeschlossen',cancelled:'Storniert'};
 
-    const visibleOrders=all.filter(x=>String(x.createdAt||'').slice(0,7)===selectedOrderMonth).filter(x=>orderTab==='new'?x.status==='new':orderTab==='accepted'?['accepted','preparing','ready'].includes(x.status):['done','cancelled'].includes(x.status));
+    const visibleOrders=all.filter(x=>orderTab!=='done'||String(x.createdAt||'').slice(0,7)===selectedOrderMonth).filter(x=>orderTab==='new'?x.status==='new':orderTab==='accepted'?['accepted','preparing','ready'].includes(x.status):['done','cancelled'].includes(x.status));
     const isHistory=orderTab==='done';
 
     const renderOrderCard=(x,isHistory=false)=>{
