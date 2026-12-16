@@ -370,6 +370,11 @@ async function printTaxReport(){
   w.document.open();w.document.write(html);w.document.close();
 }
 
+function adminPaymentLabel(customer){
+  const payment=String(customer?.payment||'').trim();
+  return payment==='Mit Karte zahlen' ? 'BEREITS ONLINE BEZAHLT' : payment;
+}
+
 function printOrder(id){
   PDS_BACKEND.listOrders().then(all=>{
     const x=all.find(o=>String(o.id)===String(id));
@@ -399,7 +404,7 @@ function printOrder(id){
 table{width:100%;border-collapse:collapse}th{text-align:left;font-size:11px;border-bottom:1px solid #000;padding:6px 3px}td{vertical-align:top;border-bottom:1px solid #ccc;padding:8px 3px}.qty{width:45px;font-weight:900}.price{width:90px;text-align:right;font-weight:900}.details{font-size:11px;line-height:1.4;margin-top:3px}
 .totals{width:280px;margin:12px 0 0 auto}.sum{display:flex;justify-content:space-between;padding:3px 0}.grand{border-top:2px solid #000;margin-top:5px;padding-top:7px;font-size:19px;font-weight:900}.note{font-weight:700}.footer{text-align:center;font-size:10px;margin-top:14px}
 </style></head><body><div class="r">
-<div class="h"><div><h1>Pizza De Silva</h1><div>Niederstraße 76<br>47829 Krefeld-Uerdingen</div><br><b>Bestellung:</b> #${esc(x.number)}<br><b>Zeit:</b> ${new Date(x.createdAt).toLocaleString('de-DE')}</div><div><div class="mode">${esc(c.type||'')}</div><div class="pay">${esc(c.payment||'')}</div></div></div>
+<div class="h"><div><h1>Pizza De Silva</h1><div>Niederstraße 76<br>47829 Krefeld-Uerdingen</div><br><b>Bestellung:</b> #${esc(x.number)}<br><b>Zeit:</b> ${new Date(x.createdAt).toLocaleString('de-DE')}</div><div><div class="mode">${esc(c.type||'')}</div><div class="pay">${esc(adminPaymentLabel(c))}</div></div></div>
 <div class="box"><div class="title">KUNDENDATEN</div><div class="customer"><b>${esc(c.name||'')}</b><br>Telefon: ${esc(c.phone||'')}${isDelivery?`<br><b>Lieferadresse:</b> ${esc(c.address||'')}`:''}</div></div>
 <div class="box"><div class="title">BESTELLUNG</div><table><thead><tr><th>MENGE</th><th>PRODUKT / EXTRAS</th><th style="text-align:right">PREIS</th></tr></thead><tbody>${items}</tbody></table>
 <div class="totals"><div class="sum"><span>Zwischensumme</span><b>${m(subtotal)}</b></div>${isDelivery?`<div class="sum"><span>Liefergebühr</span><b>${m(fee)}</b></div>`:''}<div class="sum grand"><span>GESAMT</span><span>${m(x.total)}</span></div></div></div>
@@ -457,7 +462,7 @@ async function render(){
 
       return `<article class="order ${x.status}" data-order="${x.id}" data-eta="${selectedEtas[String(x.id)]||x.eta||''}">
         <h3>#${x.number} • ${labels[x.status]}</h3>
-        <div class="meta">${new Date(x.createdAt).toLocaleString('de-DE')} • ${x.customer.type} • ${x.customer.payment}</div>
+        <div class="meta">${new Date(x.createdAt).toLocaleString('de-DE')} • ${x.customer.type} • ${adminPaymentLabel(x.customer)}</div>
         <p><b>${x.customer.name}</b><br>${x.customer.phone}<br>${x.customer.address||''}</p>
         <ul class="items">${items}</ul>
         <p><b>Gesamt: ${money(x.total)}</b>${x.eta?` • ca. ${x.eta} Min.`:''}</p>
