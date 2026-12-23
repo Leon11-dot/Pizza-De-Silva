@@ -242,14 +242,14 @@ async function notifyOrderCustomer(id,newStatus,eta){
     if(!to) throw new Error('Keine E-Mail-Adresse bei dieser Bestellung gespeichert');
     const url=PDS_CONFIG.supabaseUrl+'/functions/v1/send-order-email';
     async function send(){
-      const token=sessionStorage.getItem('pds_access_token');
+      const token=(window.PizzaAdminPush?localStorage:sessionStorage).getItem('pds_access_token');
       if(!token) throw new Error('Admin-Anmeldung abgelaufen. Bitte neu anmelden.');
       return fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token,'apikey':PDS_CONFIG.supabaseAnonKey},
         body:JSON.stringify({to,customerName:order.customer?.name||'',orderNumber:String(order.number||order.orderNumber||''),status:newStatus,eta:eta||order.eta,fulfillment:order.customer?.type||'',items:(order.items||[]).map(i=>({name:i.name,qty:i.qty,variant:i.variant,extraName:i.extraName,extras:i.extras,price:i.price,total:i.total??i.lineTotal})),total:order.total})});
     }
     let res=await send();
     if(res.status===401){
-      const refreshToken=sessionStorage.getItem('pds_refresh_token');
+      const refreshToken=(window.PizzaAdminPush?localStorage:sessionStorage).getItem('pds_refresh_token');
       if(refreshToken){
         const refresh=await fetch(PDS_CONFIG.supabaseUrl+'/auth/v1/token?grant_type=refresh_token',{
           method:'POST',headers:{'Content-Type':'application/json','apikey':PDS_CONFIG.supabaseAnonKey},
@@ -257,8 +257,8 @@ async function notifyOrderCustomer(id,newStatus,eta){
         });
         if(refresh.ok){
           const data=await refresh.json();
-          sessionStorage.setItem('pds_access_token',data.access_token);
-          if(data.refresh_token)sessionStorage.setItem('pds_refresh_token',data.refresh_token);
+          (window.PizzaAdminPush?localStorage:sessionStorage).setItem('pds_access_token',data.access_token);
+          if(data.refresh_token)(window.PizzaAdminPush?localStorage:sessionStorage).setItem('pds_refresh_token',data.refresh_token);
           res=await send();
         }
       }
@@ -285,6 +285,22 @@ async function accept(id){
   delete selectedEtas[key];
   localStorage.setItem('pds_selected_etas',JSON.stringify(selectedEtas));
   render();
+}
+
+async function extendOrderEta(id,extra){
+  try{
+    if(![10,15,30,60].includes(extra)) return;
+    const orders=await PDS_BACKEND.listOrders();
+    const order=orders.find(x=>String(x.id)===String(id));
+    if(!order||!['accepted','preparing'].includes(order.status)) return alert('Diese Bestellung kann nicht mehr verlängert werden.');
+    const current=Number(order.eta);
+    if(!Number.isFinite(current)||current<=0) return alert('Keine bisherige Zubereitungszeit vorhanden.');
+    const eta=current+extra;
+    if(!confirm('Bestellung #'+order.number+': Zeit von '+current+' auf '+eta+' Minuten verlängern?')) return;
+    await PDS_BACKEND.updateOrder(id,{eta,updatedAt:new Date().toISOString()});
+    render();
+    await notifyOrderCustomer(id,'accepted',eta);
+  }catch(e){console.error(e);alert('Zeit konnte nicht verlängert werden: '+(e.message||e));}
 }
 
 async function reject(id){
@@ -460,6 +476,7 @@ async function render(){
       if(!isHistory && x.status==='preparing')actions=`<div class="actions"><button class="btn secondary" onclick="status('${x.id}','ready')">${x.customer.type==='Abholung'?'Bereit zur Abholung':'Als unterwegs markieren'}</button></div>`;
       if(!isHistory && x.status==='ready')actions=`<div class="actions"><button class="btn green" onclick="status('${x.id}','done')">Abschließen</button></div>`;
 
+      if(['accepted','preparing'].includes(x.status) && Number(x.eta)>0) actions+=`<div class="actions"><b>Zeit verlängern:</b> ${[10,15,30,60].map(m=>`<button class="btn secondary" onclick="extendOrderEta('${x.id}',${m})">+${m} Min.</button>`).join('')}</div>`;
       return `<article class="order ${x.status}" data-order="${x.id}" data-eta="${selectedEtas[String(x.id)]||x.eta||''}">
         <h3>#${x.number} • ${labels[x.status]}</h3>
         <div class="meta">${new Date(x.createdAt).toLocaleString('de-DE')} • ${x.customer.type} • ${adminPaymentLabel(x.customer)}</div>
